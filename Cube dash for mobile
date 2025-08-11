@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cube Dash</title>
+    <!-- Use a custom font from Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* General body styling */
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #0a192f; /* Deep blue background */
+            font-family: 'Roboto', sans-serif;
+            color: #e2e8f0; /* Light gray text for contrast */
+            overflow: hidden; /* Prevent scrolling */
+            touch-action: manipulation; /* Improves touch responsiveness */
+        }
+
+        /* Main game container */
+        .game-container {
+            position: relative;
+            width: 95%; /* Fluid width for mobile */
+            max-width: 900px;
+            height: 95vh; /* Take up most of the viewport height */
+            max-height: 600px;
+            border: 2px solid #2d3748;
+            border-radius: 12px;
+            background-color: #102a43;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 10px; /* Reduced padding for mobile */
+            box-sizing: border-box;
+            transition: all 0.3s ease;
+        }
+
+        /* Responsive adjustments for tablets and desktops */
+        @media (min-width: 768px) {
+            .game-container {
+                padding: 20px;
+                height: 80vh;
+                max-height: 400px;
+            }
+        }
+
+        /* Canvas for the game drawing */
+        canvas {
+            display: block;
+            background-color: #102a43;
+            border-radius: 8px;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Styling for the game overlays and text */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: rgba(10, 25, 47, 0.8); /* Semi-transparent deep blue */
+            border-radius: 12px;
+            text-align: center;
+            transition: opacity 0.3s ease;
+            padding: 1rem;
+            box-sizing: border-box;
+        }
+        
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .overlay h1 {
+            font-size: 2rem; /* Adjusted for mobile */
+            font-weight: 700;
+            margin: 0 0 10px 0;
+            color: #e2e8f0; /* Light gray text */
+        }
+
+        .overlay p {
+            font-size: 1rem; /* Adjusted for mobile */
+            margin: 0 0 20px 0;
+            color: #cbd5e0; /* Slightly darker light gray */
+        }
+
+        .overlay button {
+            padding: 12px 24px;
+            font-size: 1rem; /* Adjusted for mobile */
+            font-weight: 700;
+            color: #ffffff;
+            background-color: #4299e1;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            margin-top: 10px;
+        }
+        
+        /* New styling for difficulty buttons */
+        .difficulty-buttons {
+            display: flex;
+            gap: 10px; /* Reduced gap for mobile */
+            flex-wrap: wrap;
+            justify-content: center;
+            margin: 10px 0;
+        }
+        .difficulty-buttons button {
+            background-color: #a0aec0; /* Light gray for novice */
+            flex-grow: 1; /* Make buttons fill available space */
+        }
+        .difficulty-buttons button:nth-child(2) {
+            background-color: #48bb78; /* Green for easy */
+        }
+        .difficulty-buttons button:nth-child(3) {
+            background-color: #f6ad55; /* Orange for medium */
+        }
+        .difficulty-buttons button:nth-child(4) {
+            background-color: #e53e3e; /* Red for hard */
+        }
+        .difficulty-buttons button:nth-child(5) {
+            background-color: #805ad5; /* Deep purple for demon */
+        }
+        
+        /* New styling for character buttons */
+        .character-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem; /* Reduced gap for mobile */
+            justify-content: center;
+        }
+        
+        .character-buttons button {
+            background-color: #1a365d;
+            border: 2px solid #2d3748;
+            width: 60px; /* Reduced size for mobile */
+            height: 60px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem; /* Adjusted font size */
+            line-height: 1;
+            color: #e2e8f0;
+            padding: 0;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        /* Style for locked characters */
+        .character-buttons button.locked {
+            filter: grayscale(100%);
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .character-buttons button.locked::after {
+            content: "🔒";
+            position: absolute;
+            font-size: 1rem;
+            bottom: 5px;
+            right: 5px;
+        }
+
+        .character-buttons button:not(.locked):hover {
+            transform: scale(1.1);
+            box-shadow: 0 8px 10px rgba(0,0,0,0.2);
+        }
+
+        .overlay button:hover:not(.locked) {
+            background-color: #2b6cb0;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px -2px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.06);
+        }
+        
+        /* Styling for the reset button */
+        #reset-progress-button {
+            background-color: #e53e3e;
+            margin-top: 20px;
+        }
+        #reset-progress-button:hover {
+            background-color: #c53030;
+        }
+
+        /* Score and High Score display */
+        .score-display {
+            position: absolute;
+            top: 10px; /* Adjusted position for mobile */
+            right: 10px;
+            font-size: 1.2rem; /* Adjusted for mobile */
+            font-weight: 700;
+            color: #e2e8f0; /* Light gray text */
+            display: flex;
+            flex-direction: column;
+            text-align: right;
+            gap: 2px;
+            z-index: 5;
+        }
+
+        .high-score {
+            font-size: 0.8rem; /* Adjusted for mobile */
+            color: #cbd5e0; /* Slightly darker light gray */
+            font-weight: 400;
+        }
+        
+        /* Loading screen styles */
+        .loading {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: rgba(10, 25, 47, 0.95); /* Semi-transparent deep blue */
+            font-size: 2rem;
+            font-weight: bold;
+            color: #4299e1;
+            border-radius: 12px;
+            z-index: 100;
+        }
+
+        /* Story modal styles */
+        .story-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%; /* Fluid width for mobile */
+            max-width: 500px;
+            background: #102a43;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .story-modal h2 {
+            font-size: 1.2rem;
+            color: #e2e8f0;
+            margin-bottom: 1rem;
+        }
+
+        .story-modal p {
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: #cbd5e0;
+            margin-bottom: 1.5rem;
+        }
+
+        .story-modal button {
+            background-color: #e53e3e;
+            padding: 8px 16px;
+            font-size: 1rem;
+        }
+
+        /* Win screen styles */
+        .win-screen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: rgba(10, 25, 47, 0.8);
+            border-radius: 12px;
+            text-align: center;
+            transition: opacity 0.3s ease;
+            display: none; /* Initially hidden */
+        }
+        .win-screen-overlay h1 {
+            font-size: 2rem; /* Adjusted for mobile */
+            font-weight: 700;
+            margin: 0 0 10px 0;
+            color: #48BB78; /* Green for a victory feel */
+        }
+
+        .win-screen-overlay p {
+            font-size: 1rem; /* Adjusted for mobile */
+            margin: 0 0 20px 0;
+            color: #cbd5e0;
+        }
+
+        /* New achievement notification styles */
+        .achievement-notification {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #48bb78;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            z-index: 200;
+            pointer-events: none;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .achievement-notification.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="score-display">
+        <span id="current-score">0</span>
+        <span id="high-score" class="high-score">High Score: 0</span>
+    </div>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Character Selection Overlay -->
+    <div id="character-select-overlay" class="overlay">
+        <h1>Cube Dash</h1>
+        <p>Choose your character:</p>
+        <div class="character-buttons" id="character-buttons-container">
+            <!-- Buttons will be generated here by JavaScript -->
+        </div>
+        <button id="reset-progress-button">Reset Progress</button>
+    </div>
+
+    <!-- Difficulty Selection Overlay -->
+    <div id="difficulty-overlay" class="overlay hidden">
+        <h1 id="difficulty-overlay-text">Cube Dash</h1>
+        <p id="difficulty-overlay-subtext">Choose your difficulty:</p>
+        <div class="difficulty-buttons">
+            <button id="novice-button">Novice</button>
+            <button id="easy-button">Easy</button>
+            <button id="medium-button">Medium</button>
+            <button id="hard-button">Hard</button>
+            <button id="demon-button">Demon</button>
+        </div>
+    </div>
+    
+    <!-- Game Over Overlay -->
+    <div id="game-over-overlay" class="overlay hidden">
+        <h1 id="game-over-text"></h1>
+        <p id="game-over-subtext"></p>
+        <button id="restart-button">Restart</button>
+        <button id="story-button">Get Cube Story ✨</button>
+    </div>
+
+    <!-- Pause Menu Overlay -->
+    <div id="pause-overlay" class="overlay hidden">
+        <h1>Paused</h1>
+        <p>Tap to resume</p>
+        <button id="resume-button">Resume</button>
+        <button id="change-difficulty-button">Change Difficulty</button>
+    </div>
+
+    <!-- Win screen overlay -->
+    <div id="win-screen-overlay" class="win-screen-overlay">
+        <h1>Thanks for playing Cube Dash by Navy Hawk!</h1>
+        <p>You reached the finish line!</p>
+        <button id="win-restart-button" class="overlay-button">Play Again</button>
+    </div>
+
+    <div id="loading-screen" class="loading" style="display: none;">
+        Loading...
+    </div>
+    <div id="story-modal" class="story-modal" style="display: none;">
+        <h2 id="story-title">Your Cube's Story</h2>
+        <p id="story-content">...</p>
+        <button id="close-story-button">Close</button>
+    </div>
+    
+    <!-- New achievement notification element -->
+    <div id="achievement-notification" class="achievement-notification"></div>
+</div>
+
+<script>
+    // Wait for the window to load before starting the game
+    window.onload = function() {
+        // Get the canvas and its 2D context
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Get the UI elements
+        const characterSelectOverlay = document.getElementById('character-select-overlay');
+        const characterButtonsContainer = document.getElementById('character-buttons-container');
+        const difficultyOverlay = document.getElementById('difficulty-overlay');
+        const noviceButton = document.getElementById('novice-button');
+        const easyButton = document.getElementById('easy-button');
+        const mediumButton = document.getElementById('medium-button');
+        const hardButton = document.getElementById('hard-button');
+        const demonButton = document.getElementById('demon-button');
+        const gameOverOverlay = document.getElementById('game-over-overlay');
+        const gameOverText = document.getElementById('game-over-text');
+        const gameOverSubtext = document.getElementById('game-over-subtext');
+        const restartButton = document.getElementById('restart-button');
+        const storyButton = document.getElementById('story-button');
+        const closeStoryButton = document.getElementById('close-story-button');
+        const currentScoreEl = document.getElementById('current-score');
+        const highScoreEl = document.getElementById('high-score');
+        const loadingScreen = document.getElementById('loading-screen');
+        const storyModal = document.getElementById('story-modal');
+        const storyContent = document.getElementById('story-content');
+        const winScreenOverlay = document.getElementById('win-screen-overlay');
+        const winRestartButton = document.getElementById('win-restart-button');
+        const pauseOverlay = document.getElementById('pause-overlay');
+        const resumeButton = document.getElementById('resume-button');
+        const changeDifficultyButton = document.getElementById('change-difficulty-button');
+        // New achievement notification element
+        const achievementNotification = document.getElementById('achievement-notification');
+        // New reset progress button
+        const resetProgressButton = document.getElementById('reset-progress-button');
+
+
+        // --- Character Data and Unlock System ---
+        const BASE_CHARACTERS = [
+            { id: 'cube', name: 'Cube', emoji: '🎲', locked: false },
+            { id: 'ghost', name: 'Ghost', emoji: '👻', locked: false },
+            { id: 'robot', name: 'Robot', emoji: '🤖', locked: false }
+        ];
+
+        // A pool of emojis to be used for dynamic achievements
+        const UNLOCK_EMOJIS = ['🛡️', '🔥', '💎', '👽', '🧙‍♂️', '👑', '🎉', '🌟', '✨', '🏆', '💯', '🚀', '⭐', '🌈', '⚡', '🐉', '🤖', '💀', '🍀', '🦋', '🔮', '🦄', '❤️', '🧊', '🌊', '🌳', '☀️', '🌕', '☄️', '🌌', '🌠', '💫', '💥', '💢', '🎵', '🎶', '🎷', '🎸', '🎹', '🥁', '🎤', '🎧', '🎮', '🧩', '🎨', '🎬', '🎭', '🎤'];
+
+        // Load unlocked characters from localStorage, or use base characters if none exist
+        let unlockedCharactersData = JSON.parse(localStorage.getItem('unlockedCharactersData')) || BASE_CHARACTERS.map(char => char.id);
+        let unlockedCharacters = new Set(unlockedCharactersData);
+
+        let selectedCharacterEmoji = '🎲';
+        let selectedCharacterSVG;
+
+        const CUBE_SVG_TEMPLATE = (emoji) => `
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="3" y="3" width="18" height="18" rx="2" fill="#e2e8f0"/>
+                <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-size="16" fill="#102a43">${emoji}</text>
+            </svg>
+        `;
+
+        // Game constants based on difficulty
+        const DIFFICULTIES = {
+            novice: {
+                OBSTACLE_SPEED: 2.5,
+                OBSTACLE_SPAWN_RATE: 360
+            },
+            easy: {
+                OBSTACLE_SPEED: 5,
+                OBSTACLE_SPAWN_RATE: 180
+            },
+            medium: {
+                OBSTACLE_SPEED: 7,
+                OBSTACLE_SPAWN_RATE: 120
+            },
+            hard: {
+                OBSTACLE_SPEED: 9,
+                OBSTACLE_SPAWN_RATE: 90
+            },
+            demon: {
+                OBSTACLE_SPEED: 27,
+                OBSTACLE_SPAWN_RATE: 30
+            }
+        };
+
+        const GRAVITY = 0.6;
+        const JUMP_POWER = -12;
+        const FLY_POWER = 5;
+        const GROUND_HEIGHT = 40;
+        const WIN_SCORE = 100000;
+        
+        // Game variables
+        let isGameRunning = false;
+        let isPaused = false;
+        let frame = 0;
+        let score = 0;
+        let highScore = localStorage.getItem('cubeHighScore') || 0;
+        let jumpCount = 0;
+        let currentObstacleSpeed;
+        let currentObstacleSpawnRate;
+        let isFlying = false;
+        let isTouching = false; // New variable for touch control
+        
+        // Constants for speed adjustment
+        const SPEED_CHANGE_AMOUNT = 0.5;
+        const MAX_SPEED = 20;
+
+        // Player (dinosaur) variables
+        let cube = {
+            x: 50,
+            y: 0,
+            width: 40,
+            height: 40,
+            velocityY: 0
+        };
+
+        // Obstacle array
+        let obstacles = [];
+        
+        // Load SVG assets
+        const cactusSVG = `
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M10 15V19C10 20.66 8.66 22 7 22C5.34 22 4 20.66 4 19V5C4 3.34 5.34 2 7 2C8.66 2 10 3.34 10 5V8.5L14 8.5C15.66 8.5 17 9.84 17 11.5V18.5C17 20.16 15.66 21.5 14 21.5C12.34 21.5 11 20.16 11 18.5V15.5H10ZM11 11.5V13.5H12.5L12.5 11.5H11Z" fill="#48BB78"/>
+            </svg>
+        `;
+        const birdSVG = `
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 12C14.21 12 16 10.21 16 8C16 5.79 14.21 4 12 4C9.79 4 8 5.79 8 8C8 10.21 9.79 12 12 12ZM12 14C9.33 14 4 15.34 4 18V20H20V18C20 15.34 14.67 14 12 14Z" fill="#4299E1"/>
+            </svg>
+        `;
+        
+        // Helper function to create an Image from an SVG string
+        function createImageFromSVG(svgString, width, height) {
+            const img = new Image(width, height);
+            const blob = new Blob([svgString], { type: 'image/svg+xml' });
+            const url = URL.createObjectURL(blob);
+            img.src = url;
+            return img;
+        }
+        
+        // Create images for game assets
+        let cubeImage; // This will be set after character selection
+        const cactusImage = createImageFromSVG(cactusSVG, 30, 60);
+        const birdImage = createImageFromSVG(birdSVG, 50, 40);
+
+        // Resize the canvas to fit the container
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight - GROUND_HEIGHT;
+            cu
